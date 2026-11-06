@@ -1,7 +1,7 @@
-v 1.7
+v 1.8
 d {bf:GRAPHFUNCTIONS}: A modular grammar-of-graphics toolkit for Stata data visualizations.
 d
-d Requires: Stata version 11 or higher.
+d Requires: Stata version 15 or higher.
 d
 d KW: Stata
 d KW: graphs
@@ -10,7 +10,7 @@ d KW: text wrap
 d KW: splines
 d KW: shapes
 d
-d Distribution-Date: 20260306
+d Distribution-Date: 20261106
 d License: MIT
 d
 d Author: Asjad Naqvi (asjadnaqvi@gmail.com)
@@ -20,6 +20,8 @@ f arc.ado
 f arc.sthlp
 f catspline.ado
 f catspline.sthlp
+f isoline.ado
+f isoline.sthlp
 f labrepel.ado
 f labrepel.sthlp
 f labsplit.ado

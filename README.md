@@ -1,5 +1,5 @@
 
-![StataMin](https://img.shields.io/badge/stata-2011-blue) ![issues](https://img.shields.io/github/issues/asjadnaqvi/stata-graphfunctions) ![license](https://img.shields.io/github/license/asjadnaqvi/stata-graphfunctions) ![Stars](https://img.shields.io/github/stars/asjadnaqvi/stata-graphfunctions) ![version](https://img.shields.io/github/v/release/asjadnaqvi/stata-graphfunctions) ![release](https://img.shields.io/github/release-date/asjadnaqvi/stata-graphfunctions)
+![StataMin](https://img.shields.io/badge/stata-15-blue) ![issues](https://img.shields.io/github/issues/asjadnaqvi/stata-graphfunctions) ![license](https://img.shields.io/github/license/asjadnaqvi/stata-graphfunctions) ![Stars](https://img.shields.io/github/stars/asjadnaqvi/stata-graphfunctions) ![version](https://img.shields.io/github/v/release/asjadnaqvi/stata-graphfunctions) ![release](https://img.shields.io/github/release-date/asjadnaqvi/stata-graphfunctions)
 
 [Installation](#Installation) | [Examples](#Examples) | [Feedback](#Feedback) | [Change log](#Change-log)
 
@@ -10,8 +10,8 @@
 
 
 
-# graphfunctions v1.7
-*(08 Mar 2026)*
+# graphfunctions v1.8
+*(06 Nov 2026)*
 
 A modular grammar-of-graphics toolkit for Stata data visualizations.
 
@@ -22,31 +22,36 @@ This package contains the following programs:
 
 |Program|Version|Updated|Description|
 |----| ---- | ---- | ----- |
-| [shapes](#shapes) | 1.4 | 19 Nov 2025 | Contains `shapes circle`, `shapes pie`, `shapes square`, `shapes rotate`, `shapes area`, `shapes translate`, `shapes dilate`, `shapes stretch`, `shapes round` |
-| [arc](#arc) | 1.4 | 26 Feb 2026 | Draw major and minor arcs between two points |
-| [radscatter](#radscatter) | 1.0 | 17 Nov 2025 | Generate scatter points and angles in polar coordinates |
-| [labrepel](#labrepel) | 1.0 | 08 Mar 2026 | Repel overlapping text labels |
-| [labsplit](#labsplit) | 1.2 | 03 Mar 2025 | Text wrapper for labels |
-| [catspline](#catspline) | 1.21 | 25 Aug 2025 | Catmull-Rom splines |
+| [shapes](#shapes) | 1.5 | 06 Nov 2026 | Contains `shapes circle`, `shapes pie`, `shapes square`, `shapes rotate`, `shapes area`, `shapes translate`, `shapes dilate`, `shapes stretch`, `shapes round` |
+| [arc](#arc) | 1.5 | 06 Nov 2026 | Draw major and minor arcs between two points |
+| [radscatter](#radscatter) | 1.1 | 06 Nov 2026 | Generate scatter points and angles in polar coordinates |
+| [labrepel](#labrepel) | 1.1 | 06 Nov 2026 | Repel overlapping text labels |
+| [labsplit](#labsplit) | 1.3 | 06 Nov 2026 | Text wrapper for labels |
+| [catspline](#catspline) | 1.31 | 06 Nov 2026 | Catmull-Rom splines |
+| [isoline](#isoline) | 1.1 | 06 Nov 2026 | Generate contour line segments and filled depth-band polygons |
 
 
 In the pipeline:
 
 - Options for frames, and temp frames.
-- Additional version control. Current program is v11 compatible but frames would imply v17 or higher.
+- Additional version control. All commands require Stata 15 or higher.
 - More checks to individual programs.
 
 ## Installation
 
+Version 1.8 requires **Stata 15 or newer** for every command, including the `shape` alias. Earlier package releases have their own minimum requirements.
+
+After installing the current version, run [graphfunctions_release_checks.do](graphfunctions_release_checks.do) for targeted release regressions. The test clears the data in memory.
+
 The package can be installed via SSC or GitHub. The GitHub version, *might* be more recent due to bug fixes, feature updates etc, and *may* contain syntax improvements and changes in *default* values. See version numbers below. Eventually the GitHub version is published on SSC.
 
-SSC (**v1.52**):
+SSC (**v1.7**):
 
 ```stata
 ssc install graphfunctions, replace
 ```
 
-GitHub (**v1.7**):
+GitHub (**v1.8**):
 
 ```stata
 net install graphfunctions, from("https://raw.githubusercontent.com/asjadnaqvi/stata-graphfunctions/main/installation/") replace
@@ -64,16 +69,214 @@ graph set window fontface "Arial Narrow"
 ```
 
 
-## labsplit 
-*(v1.1: 08 Oct 2024)*
+## isoline
+*(v1.1: 06 Nov 2026; Stata 15+)*
 
-The program allows users to split text labels based on flexible or fixed character length or word positions.
+Generate contour coordinates from numeric `x y z` observations using inverse-distance weighting (IDW) or nearest-neighbor interpolation. Optional Gaussian surface smoothing applies consistently to lines and fills.
 
 Syntax:
 
 ```stata
-labsplit variable, [ wrap(int) word(int) strict generate(newvar) ]
+isoline x y z [if] [in], [ method(idw|nearest) power(num) levels(numlist) n(int) smooth(num) fill genx(newvar) geny(newvar) genz(newvar) genid(newvar) genorder(newvar) replace ]
 ```
+
+Load the sandstone depth data:
+
+```stata
+use https://www.stata-press.com/data/r19/sandstone, clear
+
+rename easting x
+rename northing y
+rename depth z
+
+twoway scatter y x, msize(0.2) colorvar(z) colorlevels(5)
+```
+
+![Sandstone observations colored by depth](figures/contour1.png)
+
+Generate IDW contours with moderate smoothing and a separate line color for each depth. By default, five contour levels are selected inside the sampled depth range:
+
+```stata
+
+isoline x y z, method(idw) power(2) n(60) smooth(.05)
+local cuts `r(levels)'
+
+local linecolors "navy blue teal orange maroon"
+local lines
+local linelegend
+local k = 1
+foreach depth of local cuts {
+    
+    local color : word `k' of `linecolors'
+    local lines `lines' (line _y _x if _z == `depth' | missing(_z), ///
+        cmissing(n) lcolor(`color') lwidth(thin))
+    local label : display %9.1f `depth'
+    local linelegend `"`linelegend' `k' "`label'""'
+
+	local ++k
+}
+
+// plot
+twoway `lines', aspectratio(1) legend(order(`linelegend') size(small)) ///
+    title("Sandstone depth contours") xtitle("Easting") ytitle("Northing")
+```
+
+![IDW contours with Gaussian smoothing](figures/contour2.png)
+
+Generate filled bands using the same settings and overlay the contour lines. Five boundaries give six possible bands. Custom output names retain the line coordinates:
+
+```stata
+isoline x y z, method(idw) n(60) levels(`cuts') smooth(.05) fill ///
+    genx(_fx) geny(_fy) genz(_band) genid(_fid) genorder(_forder)
+
+local bands = r(N_bands)
+local fillcolors "ltblue cyan emerald gold orange cranberry"
+local areas
+local filllegend
+
+forvalues k = 1/`bands' {
+    local color : word `k' of `fillcolors'
+    local areas `areas' (area _fy _fx if _band == `k' | missing(_band), ///
+        nodropbase cmissing(n) fcolor(`color') fintensity(100) ///
+        lcolor(`color') lwidth(vthin))
+    if `k' == 1 {
+        local upper : word 1 of `cuts'
+        local label : display "< " %9.1f `upper'
+    }
+    else {
+        local prev = `k' - 1
+        local lower : word `prev' of `cuts'
+        if `k' == `bands' local label : display ">= " %9.1f `lower'
+        else {
+            local upper : word `k' of `cuts'
+            local label : display %9.1f `lower' " to " %9.1f `upper'
+        }
+    }
+    local filllegend `"`filllegend' `k' "`label'""'
+}
+
+twoway `areas' `lines', aspectratio(1) ///
+    legend(order(`filllegend') size(small)) ///
+    title("Sandstone depth bands") xtitle("Easting") ytitle("Northing")
+```
+
+![Filled depth bands with matching contour lines](figures/contour3.png)
+
+For comparison, use nearest-neighbor interpolation with lighter smoothing:
+
+```stata
+isoline x y z, method(nearest) n(60) levels(`cuts') smooth(.02) replace
+
+twoway line _y _x, cmissing(n) lcolor(teal) ///
+    aspectratio(1) legend(off) title("Nearest-neighbor contours") ///
+    xtitle("Easting") ytitle("Northing")
+```
+
+![Nearest-neighbor contours with light smoothing](figures/contour4.png)
+
+### Comparing interpolation and smoothing
+
+The following comparison holds contour depths, grid resolution, axes, and styling fixed. Rows compare IDW and nearest-neighbor interpolation; columns increase Gaussian smoothing from `0` to `.02`, `.05`, and `.10`.
+
+```stata
+local panels
+local panel = 1
+foreach method in idw nearest {
+    foreach strength in 0 .02 .05 .10 {
+        
+        isoline x y z, method(`method') n(80) levels(`cuts') ///
+            smooth(`strength') replace
+        twoway line _y _x, cmissing(n) lcolor(navy) lwidth(thin) ///
+            aspectratio(1) legend(off) ///
+            xlabel(30000(10000)50000) ylabel(60000(10000)90000) ///
+            xscale(range(28000 50000)) yscale(range(60000 90000)) ///
+            title("`method': smooth(`strength')", size(medsmall)) ///
+            xtitle("Easting") ytitle("Northing") ///
+            name(isoline_compare`panel', replace) nodraw
+        local panels `panels' isoline_compare`panel'
+
+	local ++panel
+    }
+}
+graph combine `panels', cols(4) xcommon ycommon ///
+    title("Interpolation and Gaussian smoothing") ///
+    subtitle("Same depth levels and 80 x 80 grid in every panel") ///
+    xsize(16) ysize(9)
+graph drop `panels'
+```
+
+![IDW and nearest-neighbor contours at four smoothing strengths](figures/contour5.png)
+
+With `smooth(0)`, nearest-neighbor contours reflect abrupt changes in the gridded surface. Increasing smoothing rounds these features and can remove small islands or entire contour levels. It changes the estimated surface, not just the appearance of the lines.
+
+### Comparing IDW distance powers
+
+IDW `power()` controls distance decay rather than Gaussian smoothing. Compare powers `1`, `2`, and `4`, first without smoothing and then with `smooth(.05)`:
+
+```stata
+local panels
+local panel = 1
+foreach strength in 0 .05 {
+    foreach distancepower in 1 2 4 {
+
+        isoline x y z, method(idw) power(`distancepower') n(80) ///
+            levels(`cuts') smooth(`strength') replace
+        twoway line _y _x, cmissing(n) lcolor(navy) lwidth(thin) ///
+            aspectratio(1) legend(off) ///
+            xlabel(30000(10000)50000) ylabel(60000(10000)90000) ///
+            xscale(range(28000 50000)) yscale(range(60000 90000)) ///
+            title("power(`distancepower'), smooth(`strength')", size(medsmall)) ///
+            xtitle("Easting") ytitle("Northing") ///
+            name(isoline_power`panel', replace) nodraw
+        local panels `panels' isoline_power`panel'
+
+        local ++panel
+
+    }
+}
+
+graph combine `panels', cols(3) xcommon ycommon ///
+    title("IDW distance power and smoothing") ///
+    subtitle("Same depth levels and 80 x 80 grid in every panel") ///
+    xsize(12) ysize(9)
+graph drop `panels'
+```
+
+![IDW powers 1, 2, and 4 with and without smoothing](figures/contour6.png)
+
+Higher powers emphasize nearby observations; lower powers spread influence more broadly. All panels use the same depth cuts rather than choosing new levels for each result.
+
+### Isolines and sample points
+
+Overlay the original observations on simple contour lines:
+
+```stata
+isoline x y z, method(idw) n(60) levels(`cuts') smooth(.05) replace
+
+twoway ///
+    (line _y _x, cmissing(n) lcolor(navy) lwidth(thin)) ///
+    (scatter y x, msymbol(o) msize(tiny) mcolor(maroon)), ///
+    aspectratio(1) legend(order(1 "Isolines" 2 "Sample points")) ///
+    title("Isolines and sample points") xtitle("Easting") ytitle("Northing")
+```
+
+![Simple isolines with original sample points](./figures/contour7.png)
+
+
+See `help isoline` for custom output names and stored results.
+
+## labsplit 
+*(v1.3: 06 Nov 2026)*
+
+Split text labels by character length or word position, with optional strict wrapping.
+
+Syntax:
+
+```stata
+labsplit stringvar [if] [in], [ wrap(int) n(int) word(int) strict generate(newvar) replace ]
+```
+
+Specify either `wrap()` (or its alias `n()`) or `word()`. The command counts Unicode characters and leaves output empty outside the selected sample. Use `replace` to overwrite the output.
 
 Examples:
 
@@ -111,18 +314,21 @@ twoway (scatter y x, mlabel(newlab2) mlabsize(3)), title("Wrapping strict")
 twoway (scatter y x, mlabel(newlab3) mlabsize(3)), title("Word wrap")
 ```
 
-<img src="/figures/labsplit0.png" width="50%"><img src="/figures/labsplit1.png" width="50%">
-<img src="/figures/labsplit2.png" width="50%"><img src="/figures/labsplit3.png" width="50%">
+<img src="./figures/labsplit0.png" width="50%"><img src="./figures/labsplit1.png" width="50%">
+<img src="./figures/labsplit2.png" width="50%"><img src="./figures/labsplit3.png" width="50%">
 
 ## labrepel
-*(v1.0: 08 Mar 2026)*
+*(v1.1: 06 Nov 2026)*
 
-The program repels overlapping text labels in scatter plots and other visualizations to improve readability.
+Repel overlapping text labels in scatter plots and other visualizations to improve readability.
 
 Syntax:
+
 ```stata
-labrepel y x, label(varname) [ <options> ]
+labrepel y x [if] [in], label(stringvar) [ seed(int) nodetail options ]
 ```
+
+`seed()` sets Stata's random-number seed; `nodetail` suppresses diagnostics. Constant coordinate axes require explicit increasing `xlimit()`/`ylimit()`.
 
 See `help labrepel` after installation.
 
@@ -139,7 +345,7 @@ twoway 	///
 ```
 We can see that there are huge label overlaps:
 
-<img src="/figures/labrepel_norepel.png" width="100%">
+<img src="./figures/labrepel_norepel.png" width="100%">
 
 Let's repel these labels:
 
@@ -157,7 +363,7 @@ twoway 	///
 	, legend(off)
 ```
 
-<img src="/figures/labrepel.png" width="100%">
+<img src="./figures/labrepel.png" width="100%">
 
 The algorithm can also do much more. We can repel on specific axes, control how much is repeled, limit the repel range, etc. 
 
@@ -195,7 +401,7 @@ twoway ///
 
 And we get this graph where we see that some labels completely overlap with each other:
 
-<img src="/figures/labrepel_timeseries_norepel.png" width="100%">
+<img src="./figures/labrepel_timeseries_norepel.png" width="100%">
 
 
 Here we can use the label repel algorithm on just the y-axis:
@@ -241,20 +447,22 @@ twoway ///
 
 which gives us a much more nicer looking figure:
 
-<img src="/figures/labrepel_timeseries_repel.png" width="100%">
+<img src="./figures/labrepel_timeseries_repel.png" width="100%">
 
 
 
 ## catspline
-*(v1.21: 25 Aug 2025)*
+*(v1.31: 06 Nov 2026)*
 
-
-The program allows users to generate splines based on the [Catmull-Rom algorithm](https://en.wikipedia.org/wiki/Centripetal_Catmull%E2%80%93Rom_spline).
+Generate smooth curves through coordinate points using the [Catmull-Rom algorithm](https://en.wikipedia.org/wiki/Centripetal_Catmull%E2%80%93Rom_spline).
 
 Syntax:
+
 ```stata
-catspline y x, [ rho(num [0,1]) n(int) close sort(var) genx(str) geny(str) genid(str) genorder(str) replace ]
+catspline y x [if] [in], [ rho(num) n(int) close sort(varname) genx(newvar) geny(newvar) genid(newvar) genorder(newvar) replace ]
 ```
+
+`rho()` ranges from 0 to 1.
 
 Examples:
 
@@ -274,7 +482,7 @@ twoway ///
 	(line _y _x,  cmissing(n))
 ```
 
-<img src="/figures/catspline1.png" width="75%">
+<img src="./figures/catspline1.png" width="75%">
 
 We can also close the loop by adding the `close` option:
 
@@ -287,20 +495,20 @@ twoway ///
 	(line _y _x,  cmissing(n))
 ```
 
-<img src="/figures/catspline2.png" width="75%">
+<img src="./figures/catspline2.png" width="75%">
 
 
 The Stata [spider](https://github.com/asjadnaqvi/stata-spider) package uses this function. 
 
 ## arc
-*(v1.3: 19 Nov 2025)*
+*(v1.5: 06 Nov 2026)*
 
-Draw minor or major arcs between two points. The arc orientation and be switched using `swap`, and major arcs can be drawn using `major`.
+Generate minor or major arc coordinates between two points. Use `swap` to switch orientation and `major` to select the major arc.
 
 Syntax:
 
 ```stata
-arc, x1(num) y1(num) x2(num) y2(num) [ radius(num) n(int) swap major genx(newvar) geny(newvar) dropbase replace ]
+arc, x1(num) y1(num) x2(num) y2(num) [ radius(num) n(int) swap major reverse genx(newvar) geny(newvar) genid(newvar) genorder(newvar) dropbase replace append ]
 ```
 
 Examples:
@@ -318,7 +526,7 @@ twoway ///
 	title("Right of starting point - minor")
 ```
 
-<img src="/figures/arc1.png" width="75%">
+<img src="./figures/arc1.png" width="75%">
 
 ```stata
 arc, y1(-2) x1(-4) y2(4) x2(2) rad(6) major replace		
@@ -333,7 +541,7 @@ twoway ///
 	
 ```
 
-<img src="/figures/arc2.png" width="75%">
+<img src="./figures/arc2.png" width="75%">
 
 ```stata
 arc, y1(-2) x1(-4) y2(4) x2(2) rad(6) swap replace		
@@ -347,7 +555,7 @@ twoway ///
 	title("Left of starting point - minor")
 ```
 
-<img src="/figures/arc3.png" width="75%">
+<img src="./figures/arc3.png" width="75%">
 
 ```stata
 arc, y1(-2) x1(-4) y2(4) x2(2) rad(6) swap major replace
@@ -361,7 +569,7 @@ twoway ///
 	title("Left of starting point - Major")
 ```
 
-<img src="/figures/arc4.png" width="75%">
+<img src="./figures/arc4.png" width="75%">
 
 
 The Stata [geoflow](https://github.com/asjadnaqvi/stata-geoflow) package uses this function. 
@@ -369,15 +577,18 @@ The Stata [geoflow](https://github.com/asjadnaqvi/stata-geoflow) package uses th
 
 
 ## shapes
-*(v1.4: 19 Nov 2025)*
+*(v1.5: 06 Nov 2026)*
+
+Generate, transform, and measure shapes using the subcommands below. `shape` is an alias for `shapes`.
 
 ### shapes circle
 
+Generate coordinates for a circle or a regular polygon; `n()` controls the number of points.
 
-Syntax: 
+Syntax:
 
 ```stata
-shapes circle, radius(num) [ x0(num) y0(num) n(int) rotate(degrees) genx(var) geny(var) genid(var) genorder(var) replace append ]
+shapes circle, radius(num) [ x0(num) y0(num) n(int) rotate(degrees) genx(newvar) geny(newvar) genid(newvar) genorder(newvar) replace append ]
 ```
 
 
@@ -391,7 +602,7 @@ twoway ///
 		xlabel(-10 10) ylabel(-10 10)
 ```
 
-<img src="/figures/circle1.png" width="75%">
+<img src="./figures/circle1.png" width="75%">
 
 ```stata
 shapes circle, n(6) replace
@@ -403,7 +614,7 @@ twoway ///
 		xlabel(-10 10) ylabel(-10 10)
 ```
 
-<img src="/figures/circle2.png" width="75%">
+<img src="./figures/circle2.png" width="75%">
 
 
 ```stata
@@ -415,7 +626,7 @@ twoway ///
 		xlabel(-10 10) ylabel(-10 10)
 ```
 
-<img src="/figures/circle3.png" width="75%">
+<img src="./figures/circle3.png" width="75%">
 
 
 ```stata
@@ -427,7 +638,7 @@ twoway ///
 		xlabel(-10 10) ylabel(-10 10)
 ```
 
-<img src="/figures/circle4.png" width="75%">
+<img src="./figures/circle4.png" width="75%">
 
 
 ```stata
@@ -439,7 +650,7 @@ twoway ///
 		xlabel(-10 10) ylabel(-10 10)
 ```
 
-<img src="/figures/circle5.png" width="75%">
+<img src="./figures/circle5.png" width="75%">
 
 
 ```stata
@@ -450,14 +661,16 @@ shapes circle, rotate(60) n(4) rad(3)  x0(1) y0(1) append
 twoway (connected _y _x, cmissing(n)), aspect(1)
 ```
 
-<img src="/figures/circle6.png" width="75%">
+<img src="./figures/circle6.png" width="75%">
 
 ### shapes pie
+
+Generate coordinates for a pie sector between two angles, optionally omitting the center point with `dropbase`.
 
 Syntax:
 
 ```stata
-shapes pie, radius(num) end(degrees) [ start(degrees) x0(num) y0(num) n(int) rotate(degrees) dropbase flip genx(var) geny(var) genid(var) genorder(var) replace append ]
+shapes pie, radius(num) end(degrees) [ start(degrees) x0(num) y0(num) n(int) rotate(degrees) dropbase flip genx(newvar) geny(newvar) genid(newvar) genorder(newvar) replace append ]
 ```
 
 Examples:
@@ -467,7 +680,7 @@ shapes pie, end(60) replace
 twoway (area _y _x), xlabel(-10 10) ylabel(-10 10) xsize(1) ysize(1) aspect(1)
 ```
 
-<img src="/figures/pie1.png" width="75%">
+<img src="./figures/pie1.png" width="75%">
 
 
 ```stata
@@ -476,7 +689,7 @@ shapes pie, start(0) end(270) n(200) replace
 twoway (area _y _x), xlabel(-10 10) ylabel(-10 10) xsize(1) ysize(1) aspect(1)
 ```
 
-<img src="/figures/pie2.png" width="75%">
+<img src="./figures/pie2.png" width="75%">
 
 ```stata
 clear
@@ -492,7 +705,7 @@ twoway (area _y _x, fcolor(%90) cmissing(n) nodropbase)	///
 	, xlabel(-10 10) ylabel(-10 10) xsize(1) ysize(1) aspect(1)
 ```
 
-<img src="/figures/pie3.png" width="75%">
+<img src="./figures/pie3.png" width="75%">
 
 
 without base:
@@ -508,7 +721,7 @@ twoway (line _y _x, cmissing(n) nodropbase)	///
 	, xlabel(-10 10) ylabel(-10 10) xsize(1) ysize(1) aspect(1)
 ```
 
-<img src="/figures/pie4.png" width="75%">
+<img src="./figures/pie4.png" width="75%">
 
 without base flipped direction:
 
@@ -523,15 +736,17 @@ twoway (line _y _x, cmissing(n) nodropbase)	///
 	, xlabel(-10 10) ylabel(-10 10) xsize(1) ysize(1) aspect(1)
 ```
 
-<img src="/figures/pie5.png" width="75%">
+<img src="./figures/pie5.png" width="75%">
 
 
 ### shapes square
 
+Generate coordinates for a square with a chosen side length, center, and rotation.
+
 Syntax:
 
 ```stata
-shapes square, [ length(num) x0(num) y0(num) rotate(degrees) genx(var) geny(var) genid(var) genorder(var) replace append ]
+shapes square, [ length(num) x0(num) y0(num) rotate(degrees) genx(newvar) geny(newvar) genid(newvar) genorder(newvar) replace append ]
 ```
 
 Examples:
@@ -547,7 +762,7 @@ twoway ///
 		xlabel(-10(2)10) ylabel(-10(2)10) xsize(1) ysize(1) aspect(1)
 ```
 
-<img src="/figures/square1.png" width="75%">
+<img src="./figures/square1.png" width="75%">
 
 
 ```stata
@@ -565,19 +780,20 @@ twoway ///
 		xlabel(-10(2)10) ylabel(-10(2)10) xsize(1) ysize(1) aspect(1)
 ```		
 
-<img src="/figures/square2.png" width="75%">
+<img src="./figures/square2.png" width="75%">
 
 
 ### shapes translate
 
+Move a shape horizontally and vertically by the offsets in `x()` and `y()`.
 
 Syntax:
 
 ```stata
-shapes translate <yvar> <xvar> [if] [in], [ x(num) y(num) genx(var) geny(var) replace ]
+shapes translate y x [if] [in], [ x(num) y(num) genx(newvar) geny(newvar) replace ]
 ```
 
-<img src="/figures/_translate.png" width="30%">
+<img src="./figures/_translate.png" width="30%">
 
 
 Move the object by `x(a)` and `y(b)` points:
@@ -593,15 +809,15 @@ $$
 
 ### shapes dilate
 
-
+Expand or reduce a shape uniformly about the origin using `factor()`.
 
 Syntax:
 
 ```stata
-shapes dilate <yvar> <xvar> [if] [in], [ factor(num) genx(var) geny(var) replace ]
+shapes dilate y x [if] [in], [ factor(num) genx(newvar) geny(newvar) replace ]
 ```
 
-<img src="/figures/_dilate.png" width="30%">
+<img src="./figures/_dilate.png" width="30%">
 
 
 Expand or reduce the object by factor `factor(a)`:
@@ -619,15 +835,15 @@ $$
 
 ### shapes stretch
 
-
+Stretch a shape independently along the x and y axes using `x()` and `y()`.
 
 Syntax:
 
 ```stata
-shapes stretch <yvar> <xvar> [if] [in], [ x(num) y(num) replace ]
+shapes stretch y x [if] [in], [ x(num) y(num) replace ]
 ```
 
-<img src="/figures/_stretch.png" width="30%">
+<img src="./figures/_stretch.png" width="30%">
 
 
 Stretch the object by factors `x(a)` and `y(b)`:
@@ -642,16 +858,16 @@ $$
 
 ### shapes rotate
 
-
+Rotate a shape about the origin, a specified point, or its center; use `by()` for grouped shapes.
 
 Syntax:
 
 ```stata
-shapes rotate <yvar> <xvar> [if] [in], [ rotate(degrees) x0(num) y0(num) center genx(var) geny(var) replace ]
+shapes rotate y x [if] [in], [ rotate(degrees) x0(num) y0(num) center by(varname) genx(newvar) geny(newvar) replace ]
 ```
 
 
-<img src="/figures/_rotate.png" width="30%">
+<img src="./figures/_rotate.png" width="30%">
 
 
 Rotate the shape by `rot(angle)` at points `x0(a)` and `y0(b)`:
@@ -681,7 +897,7 @@ twoway ///
 		xlabel(-10(2)10) ylabel(-10(2)10) xsize(1) ysize(1) aspect(1)	
 ```
 
-<img src="/figures/rotate1.png" width="75%">
+<img src="./figures/rotate1.png" width="75%">
 
 
 
@@ -698,7 +914,7 @@ twoway ///
 		xlabel(-10(2)10) ylabel(-10(2)10) xsize(1) ysize(1) aspect(1)	
 ```
 
-<img src="/figures/rotate2.png" width="75%">
+<img src="./figures/rotate2.png" width="75%">
 
 
 ```stata
@@ -713,7 +929,7 @@ twoway ///
 		xlabel(-10(2)10) ylabel(-10(2)10) xsize(1) ysize(1) aspect(1)	
 ```
 
-<img src="/figures/rotate2.png" width="75%">
+<img src="./figures/rotate2.png" width="75%">
 
 
 ```stata
@@ -728,7 +944,7 @@ twoway ///
 		xlabel(-10(2)10) ylabel(-10(2)10) xsize(1) ysize(1) aspect(1)	
 ```
 
-<img src="/figures/rotate3.png" width="75%">
+<img src="./figures/rotate3.png" width="75%">
 
 
 ```stata
@@ -743,20 +959,20 @@ twoway ///
 		xlabel(-10(2)10) ylabel(-10(2)10) xsize(1) ysize(1) aspect(1)
 ```
 
-<img src="/figures/rotate4.png" width="75%">
+<img src="./figures/rotate4.png" width="75%">
 
 
 ### shapes round
 
-
+Replace sharp corners with rounded edges, controlled by `roundness()` and `factor()`.
 
 Syntax:
 
 ```stata
-shapes round <yvar> <xvar> [if] [in], roundness(num) [ n(num) factor(num) genx(var) geny(var) genid(var) genorder(var) gensegvar(var) replace append ]
+shapes round y x [if] [in], roundness(num) [ n(int) factor(num) genx(newvar) geny(newvar) genid(newvar) genorder(newvar) gensegvar(newvar) replace append ]
 ```
 
-<img src="/figures/_round.png" width="50%">
+<img src="./figures/_round.png" width="50%">
 
 This command will generate rounded edges with radius `roundness()`. The size of the rounding is determined by `factor()`. 
 
@@ -775,10 +991,12 @@ TODO: Add examples.
 
 ### shapes area
 
+Calculate absolute polygon areas in vertex order, optionally separately for each group in `by()`.
+
 Syntax:
 
 ```stata
-shapes area <yvar> <xvar>, [ {opt by(var} generate(var) replace ]
+shapes area y x, [ by(varname) generate(newvar) replace ]
 ```
 
 Examples:
@@ -796,7 +1014,7 @@ twoway (area _y _x, fcolor(%90) cmissing(n) nodropbase)	///
 	, xlabel(-10 10) ylabel(-10 10) xsize(1) ysize(1) aspect(1)
 ```
 
-<img src="/figures/area1.png" width="75%">
+<img src="./figures/area1.png" width="75%">
 
 
 Calculate the areas
@@ -829,18 +1047,20 @@ twoway ///
 ```
 
 
-<img src="/figures/area2.png" width="75%">
+<img src="./figures/area2.png" width="75%">
 
 ## radscatter
-*(v1.0: 19 Nov 2025)*
+*(v1.1: 06 Nov 2026)*
+
+Generate evenly spaced radial coordinates, optionally scaling their distances from the center by a numeric variable.
 
 Syntax:
 
 ```stata
-radscatter [ numvar ] [if] [in], [ start(angle) end(angle) center rotate(angle) radius(num) flip displace(num) genx(str) geny(str) genangle(var) genheight(var) replace ]
+radscatter [ numvar ] [if] [in], [ start(degrees) end(degrees) center rotate(degrees) radius(num) flip displace(num) genx(newvar) geny(newvar) genid(newvar) genangle(newvar) genheight(newvar) replace ]
 ```
 
-If `radscatter <variable>` is specified, the the variable values will be used to normalize the heights for the given `radius()`. The `displace()` option, displaced the final coordinates by the specified number of points. 
+If `radscatter <variable>` is specified, its values are normalized by the selected sample maximum and scaled by `radius()`. The `displace()` option shifts the radial distances by the specified amount.
 
 If the heights are expected to stay exactly the same for all the points determined by `radius()` and `displace()`, then just specify `radscatter if !missing(<var>), <options>`.
 
@@ -862,14 +1082,14 @@ radscatter if !missing(pop), replace
 twoway (scatter _rady _radx, mlabel(nuts2_label)), aspect(1)
 ```
 
-<img src="/figures/radscatter1.png" width="75%">
+<img src="./figures/radscatter1.png" width="75%">
 
 ```stata
 radscatter pop, replace
 twoway (scatter _rady _radx, mlabel(nuts2_label)), aspect(1)
 ```
 
-<img src="/figures/radscatter2.png" width="75%">
+<img src="./figures/radscatter2.png" width="75%">
 
 ```stata
 radscatter pop, replace labangle
@@ -887,7 +1107,7 @@ twoway ///
 	, aspect(1) legend(off) xlabel(-6(2)6) ylabel(-6(2)6) xsize(1) ysize(1)
 ```
 
-<img src="/figures/radscatter3.png" width="75%">
+<img src="./figures/radscatter3.png" width="75%">
 
 
 Use a custom range:
@@ -896,7 +1116,7 @@ Use a custom range:
 radscatter  if !missing(pop), replace start(0) end(90) 
 twoway (scatter _rady _radx, mlabel(_radid) ), aspect(1) xsize(1) ysize(1) xlabel(0(1)5) ylabel(0(1)5)
 ```
-<img src="/figures/radscatter4.png" width="75%">
+<img src="./figures/radscatter4.png" width="75%">
 
 
 Center the points on the arcs:
@@ -906,7 +1126,7 @@ radscatter  if !missing(pop), replace start(0) end(90) center
 twoway (scatter _rady _radx, mlabel(_radid) ), aspect(1) xsize(1) ysize(1) xlabel(0(1)5) ylabel(0(1)5)
 ```
 
-<img src="/figures/radscatter5.png" width="75%">
+<img src="./figures/radscatter5.png" width="75%">
 
 
 Let's combine `shapes pie` + `radscatter`, to generate a script that one can also easily adapt:
@@ -953,7 +1173,7 @@ twoway ///
 ```
 
 
-<img src="/figures/radscatter6.png" width="75%">
+<img src="./figures/radscatter6.png" width="75%">
 
 
 ## Examples
@@ -1001,7 +1221,7 @@ twoway ///
 		xsize(1) ysize(1) aspect(1)		
 ```
 
-<img src="/figures/example1_1.png" width="75%">
+<img src="./figures/example1_1.png" width="75%">
 
 Let's now stretch each square based on the population size:
 
@@ -1032,7 +1252,7 @@ twoway ///
 		xsize(1) ysize(1) aspect(1)
 ```
 
-<img src="/figures/example1_2.png" width="75%">
+<img src="./figures/example1_2.png" width="75%">
 
 
 We can also move these blocks down by one point to center on the x-axis:
@@ -1053,7 +1273,7 @@ twoway ///
 		xsize(1) ysize(1) aspect(1)
 ```
 
-<img src="/figures/example1_3.png" width="75%">
+<img src="./figures/example1_3.png" width="75%">
 
 
 We can now rotate and distribute the shapes on a circle:
@@ -1080,7 +1300,7 @@ twoway ///
 		xsize(1) ysize(1) aspect(1)
 ```
 
-<img src="/figures/example1_4.png" width="75%">
+<img src="./figures/example1_4.png" width="75%">
 
 
 
@@ -1105,7 +1325,7 @@ twoway ///
 		xsize(1) ysize(1) aspect(1)	
 ```
 
-<img src="/figures/example1_5.png" width="75%">
+<img src="./figures/example1_5.png" width="75%">
 
 
 Let's add some colors:
@@ -1133,7 +1353,7 @@ twoway ///
 				xsize(1) ysize(1) aspect(1)		
 ```
 
-<img src="/figures/example1_6.png" width="75%">
+<img src="./figures/example1_6.png" width="75%">
 
 
 Which gives us a neat figure. But labels are missing. Since we don't want users to struggle with polar coordinates, we can use `radscatter` to generate the points:
@@ -1172,7 +1392,7 @@ twoway ///
 			xlabel(, nogrid) ylabel(, nogrid) 
 ```
 
-<img src="/figures/example1_7.png" width="75%">
+<img src="./figures/example1_7.png" width="75%">
 
 
 
@@ -1234,7 +1454,7 @@ twoway (area _y _x, cmissing(no) nodropbase fcolor(%30))	///
 			xlabel(, nogrid) ylabel(, nogrid) 
 ```
 
-<img src="/figures/example2_1.png" width="75%">
+<img src="./figures/example2_1.png" width="75%">
 
 
 Let's make it nicer:
@@ -1262,7 +1482,7 @@ twoway `myarea'	///
 			
 ```
 
-<img src="/figures/example2_2.png" width="75%">
+<img src="./figures/example2_2.png" width="75%">
 
 
 Let modify and add scatter points:
@@ -1328,7 +1548,7 @@ twoway ///
 			xlabel(, nogrid) ylabel(, nogrid) 
 ```
 
-<img src="/figures/example2_3.png" width="75%">
+<img src="./figures/example2_3.png" width="75%">
 
 
 
@@ -1377,7 +1597,7 @@ twoway (line _y _x, cmissing(no) nodropbase fcolor(%30))	///
 	, xsize(1) ysize(1) aspect(1)					
 ```
 
-<img src="/figures/example3_1.png" width="75%">
+<img src="./figures/example3_1.png" width="75%">
 
 
 Add scatter points at the starting line:
@@ -1426,7 +1646,7 @@ twoway ///
 						
 ```
 
-<img src="/figures/example3_2.png" width="75%">
+<img src="./figures/example3_2.png" width="75%">
 
 
 ### Example 4: Transformed shapes
@@ -1472,7 +1692,7 @@ twoway (area _y _x, cmissing(no) nodropbase fcolor(%30))	///
 	, xsize(1) ysize(1) aspect(1)
 ```
 
-<img src="/figures/example4_1.png" width="75%">
+<img src="./figures/example4_1.png" width="75%">
 
 
 Add colors:
@@ -1497,7 +1717,7 @@ twoway `myarea'	///
 			xlabel(, nogrid) ylabel(, nogrid) 
 ```
 
-<img src="/figures/example4_2.png" width="75%">
+<img src="./figures/example4_2.png" width="75%">
 
 
 Let's displace these shapes away from the origin, and rotate (or pivot) them on the origin:
@@ -1540,7 +1760,7 @@ twoway `myarea'	///
 			xlabel(, nogrid) ylabel(, nogrid) 	
 ```
 
-<img src="/figures/example4_3.png" width="75%">
+<img src="./figures/example4_3.png" width="75%">
 
 
 Let's round the edges as well:
@@ -1593,7 +1813,7 @@ twoway ///
 			xlabel(, nogrid) ylabel(, nogrid) 
 ```
 
-<img src="/figures/example4_4.png" width="75%">
+<img src="./figures/example4_4.png" width="75%">
 
 
 
@@ -1603,6 +1823,18 @@ Please open an [issue](https://github.com/asjadnaqvi/stata-graphfunctions/issues
 
 
 ## Change log
+
+
+**v1.8 (06 Nov 2026)**
+- Added `isoline` v1.1 for contour line segments and filled depth-band polygons.
+- Supports IDW and nearest-neighbor interpolation, IDW distance power, Gaussian smoothing, custom contour levels, and grid resolution.
+- Standardized every command on Stata 15; bumped individual command versions by 0.1.
+- `labsplit` v1.3 respects sample restrictions and fixes strict Unicode wrapping and positional word splitting.
+- `arc` v1.5 rejects invalid geometry before changing data and allocates separator rows correctly.
+- `shapes` and the `shape` alias are v1.5: fixed polygon areas, custom square/round output names, grouped rotation, and padding allocation; unknown subcommands now report errors.
+- `radscatter` v1.1 fixes sample-relative angles and normalization, centered sectors, and `genheight()`.
+- `catspline` v1.31 rejects duplicate adjacent control points before replacing output.
+- `labrepel` v1.1 applies `seed()`, honors `nodetail`, validates numeric parameters and limits, and reports its command version correctly.
 
 
 **v1.7 (08 Mar 2026)**
@@ -1661,10 +1893,3 @@ Please open an [issue](https://github.com/asjadnaqvi/stata-graphfunctions/issues
 **v1.0 (28 Sep 2024)**
 - `labsplit` added.
 - Public release.
-
-
-
-
-
-
-

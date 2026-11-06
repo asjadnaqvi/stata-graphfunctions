@@ -1,8 +1,7 @@
-v 1.7
+v 1.8
 d GRAPHFUNCTIONS: A suite of data visualizations tools.
-d Distribution-Date: 20260308
+d Distribution-Date: 20261106
+d Requires: Stata version 15 or higher.
 d
 d Asjad Naqvi
 d asjadnaqvi@gmail.com
-
-
